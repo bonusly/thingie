@@ -24,7 +24,7 @@ module Thingie
       # for GitHub Apps, so no user account can post as it.
       COPILOT_LOGIN = 'copilot-pull-request-reviewer[bot]'
       COPILOT_POLL_SECONDS = 30
-      DEFAULT_COPILOT_WAIT_MINUTES = 15
+      DEFAULT_COPILOT_WAIT_MINUTES = 5
       DEFAULT_MAX_CHANGES = 500
       DEFAULT_MAX_SEVERITY = 3
       DEFAULT_SKIP_LABEL = 'thingie-skip-approve'
