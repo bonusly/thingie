@@ -1,7 +1,7 @@
 models_file = ".thingie/models.json"
 
-provider = "openrouter"
-model = "openai/gpt-6-sol"
+provider = "openai"
+model = "gpt-6-sol"
 
 skill_directories = [
   ".thingie/skills"
@@ -16,10 +16,6 @@ exclude_files = [
   "evals/bench/cases/**/*"
 ]
 
-system_one_enabled = true
-system_one_model = "jev-latest"
-system_one_api_base = "https://openrouter.ai/api"
-
 [lsp.ruby]
 command = ["bundle", "exec", "ruby-lsp"]
 extensions = [".rb", ".rake"]
@@ -29,11 +25,10 @@ extensions = [".rb", ".rake"]
 max_severity = 3
 
 # Critic pass: review runs on `model` above; the verify pass re-checks each
-# surviving finding. Same provider/key (OpenRouter), so the slug is
-# provider-prefixed.
+# surviving finding with the same provider and key.
 [verify]
 enabled = true
-model = "openai/gpt-6-sol"
+model = "gpt-6-sol"
 
 # Auto-Approving PRs
 #
