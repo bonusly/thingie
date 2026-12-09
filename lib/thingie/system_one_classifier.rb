@@ -43,14 +43,14 @@ module Thingie
     #
     # @param state [Hash, String] what the questions are about
     # @param questions [Hash{Symbol => Hash}] question name => System One question, e.g. {RiskQuestions#questions}
-    # @return [Hash{Symbol => Float}] question name => probability (0.0-1.0) of yes for a `probability`
+    # @return [Hash{Symbol => Float, nil}] question name => probability (0.0-1.0) of yes for a `probability`
     #   question, or for a `score` question the probability-weighted position scaled to 0.0-1.0
-    #   (0.0 is the first level, 1.0 the last), so every value reads as a risk between 0 and 1
+    #   (0.0 is the first level, 1.0 the last), so every value reads as a risk between 0 and 1; nil for a
+    #   question the model declined to answer
     # @raise [Thingie::SystemOneError] if the request fails, times out, or returns an error or unexpected response
     def classify(state:, questions:)
-      judgment = @llm_context.judge(state, questions: questions, provider: @provider.to_sym, model: @model,
-                                           assume_model_exists: true)
-      questions.to_h { |name, question| [name.to_sym, value_of(judgment.fetch(name), question)] }
+      answers = raw_answers(state, questions)
+      questions.to_h { |name, question| [name.to_sym, value_of(answers.fetch(name.to_s), question)] }
     rescue RubyLLM::Error, Faraday::Error => e
       raise SystemOneError, "System One request failed: #{e.class}: #{e.message}"
     rescue KeyError, ArgumentError, TypeError => e
@@ -92,11 +92,39 @@ module Thingie
       value
     end
 
-    def value_of(answer, question)
-      return in_range(Float(answer.probability), 1) unless question[:type] == :score
+    def raw_answers(state, questions)
+      judgment = @llm_context.judge(state, questions: questions, provider: @provider.to_sym, model: @model,
+                                           assume_model_exists: true)
+      questions.to_h do |name, question|
+        answer = judgment.fetch(name)
+        [name.to_s, question[:type] == :score ? answer.score : answer.probability]
+      end
+    rescue RubyLLM::Error => e
+      answers_beside_refusal(e.response&.body) || raise
+    end
+
+    # OpenAI Decisions answers a question it declines with `{"type": "refusal"}`. ruby_llm (2.2.3) can't
+    # parse that and fails the whole judgment, but the response it attaches still holds the other answers.
+    def answers_beside_refusal(body)
+      answers = body['answers'] if body.is_a?(Hash)
+      return unless answers.is_a?(Array) && answers.any? { |answer| answer['type'] == 'refusal' }
+
+      answers.to_h do |answer|
+        value = case answer['type']
+                when 'refusal' then nil
+                when 'score' then answer.fetch('score')
+                else answer.fetch('probability')
+                end
+        [answer.fetch('name'), value]
+      end
+    end
+
+    def value_of(raw, question)
+      return nil if raw.nil?
+      return in_range(Float(raw), 1) unless question[:type] == :score
 
       top = question[:levels].size - 1
-      in_range(Float(answer.score), top) / [top, 1].max
+      in_range(Float(raw), top) / [top, 1].max
     end
 
     # @raise [ArgumentError] if the value is not finite or outside 0..max

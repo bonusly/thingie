@@ -89,6 +89,25 @@ RSpec.describe Thingie::ChangeRiskScorer do
     expect(scorer.call.obfuscation.map(&:file)).to eq(['b.rb'])
   end
 
+  it 'leaves a question the model declined out of the riskiest per question', :aggregate_failures do
+    allow(classifier).to receive(:classify) do |state:, **|
+      { security: state[:path] == 'a.rb' ? nil : 0.9, performance: nil, overall: 0.5 }
+    end
+
+    result = scorer.call
+
+    expect(result.files['a.rb'].scores).to eq(security: nil, performance: nil, overall: 0.5)
+    expect(result.max).to eq(security: 0.9, overall: 0.5)
+  end
+
+  it 'fails rather than rate a file whose overall question was declined' do
+    allow(classifier).to receive(:classify) do |state:, **|
+      { security: 0.1, overall: state[:path] == 'b.rb' ? nil : 0.5 }
+    end
+
+    expect { scorer.call }.to raise_error(Thingie::SystemOneError, /declined to rate b\.rb/)
+  end
+
   it 'does not return a partial result when a file fails to score' do
     allow(classifier).to receive(:classify).and_raise(Thingie::SystemOneError, 'boom')
 

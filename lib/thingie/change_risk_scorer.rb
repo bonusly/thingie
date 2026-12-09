@@ -17,8 +17,9 @@ module Thingie
     MAX_DIFF_CHARS = 24_000
 
     # @!attribute [r] scores
-    #   Question => score for the file, as returned by {SystemOneClassifier#classify}.
-    #   @return [Hash{Symbol => Float}]
+    #   Question => score for the file, as returned by {SystemOneClassifier#classify}; nil for a question
+    #   the model declined.
+    #   @return [Hash{Symbol => Float, nil}]
     # @!attribute [r] rating
     #   The file's rating, one of {RiskQuestions::LEVELS}.
     #   @return [String]
@@ -28,7 +29,7 @@ module Thingie
     #   Path => scores and rating for each scored file.
     #   @return [Hash{String => FileRisk}]
     # @!attribute [r] max
-    #   Highest score per question across all files.
+    #   Highest score per question across all files, leaving out a question no file was scored on.
     #   @return [Hash{Symbol => Float}]
     # @!attribute [r] rating
     #   Rating of the highest `overall` score, or nil when nothing was scored.
@@ -56,11 +57,12 @@ module Thingie
     #
     # @return [Thingie::ChangeRiskScorer::Result] per-file scores and ratings, per-question maximums, the
     #   changeset's rating, and obfuscation findings
-    # @raise [Thingie::SystemOneError] if any file fails to score; a partial result could understate the risk
+    # @raise [Thingie::SystemOneError] if any file fails to score or the model declines a file's `overall`
+    #   question; a partial result could understate the risk
     def call
       scored = Concurrency.map(@changeset.files, @concurrency) do |file|
         state = state_for(file)
-        [file, file_risk(@classifier.classify(state: state, questions: @risk_questions.questions))] if state
+        [file, file_risk(file, @classifier.classify(state: state, questions: @risk_questions.questions))] if state
       end.compact.to_h
 
       max = max_per_question(scored.transform_values(&:scores))
@@ -70,8 +72,9 @@ module Thingie
 
     private
 
-    def file_risk(scores)
-      FileRisk.new(scores: scores, rating: @risk_questions.rating_for(scores.fetch(:overall)))
+    def file_risk(file, scores)
+      overall = scores.fetch(:overall) || raise(SystemOneError, "System One declined to rate #{file}")
+      FileRisk.new(scores: scores, rating: @risk_questions.rating_for(overall))
     end
 
     def state_for(file)
@@ -107,7 +110,7 @@ module Thingie
     end
 
     def max_per_question(scored)
-      scored.values.flat_map(&:to_a).group_by(&:first).transform_values { |pairs| pairs.map(&:last).max }
+      scored.values.flat_map(&:to_a).group_by(&:first).transform_values { |pairs| pairs.filter_map(&:last).max }.compact
     end
   end
 end
