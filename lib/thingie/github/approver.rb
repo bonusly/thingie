@@ -342,18 +342,28 @@ module Thingie
       # matches hidden files, so `.agents/**/*` covers `.agents/x/.manifest.json`.
       def protected_path_changed?
         patterns = Array(@config['protected_paths'])
-        return false if patterns.empty?
+        changed_files.any? { |file| path_matches?(file, patterns) }
+      end
 
-        changed_files.any? do |file|
-          patterns.any? { |pattern| File.fnmatch?(pattern, file, PROTECTED_PATH_FLAGS) }
+      # As in .gitignore, the last pattern that matches decides, and a leading `!`
+      # carves files back out: `["config/**/*", "!config/locales/**/*",
+      # "config/locales/secure/**/*"]` matches config/ but its locales, except secure/.
+      def path_matches?(file, patterns)
+        patterns.reverse_each do |pattern|
+          negated = pattern.start_with?('!')
+          return !negated if File.fnmatch?(pattern.delete_prefix('!'), file, PROTECTED_PATH_FLAGS)
         end
+        false
       end
 
       # A rename counts as both paths, so moving a protected file out of a
       # protected directory still needs a human.
       def changed_files
-        @changed_files ||= @client.pull_request_files(slug, @pr_number)
-                                  .flat_map { |file| [file.filename, file.previous_filename] }.compact
+        @changed_files ||= pr_files.flat_map { |file| [file.filename, file.previous_filename] }.compact
+      end
+
+      def pr_files
+        @pr_files ||= @client.pull_request_files(slug, @pr_number)
       end
 
       # A newer push gets its own review; approving it with this one's report
@@ -378,13 +388,23 @@ module Thingie
         "PR has #{count} changes (max #{max_changes})"
       end
 
-      # nil when GitHub doesn't report the size.
+      # nil when GitHub doesn't report the size. Lines in files matching
+      # max_changes_exclude (e.g. specs, locale yml) are taken off the total; if
+      # GitHub's file list is cut short, less is taken off, so the count only errs high.
       def change_count(pr)
         additions = pr.additions
         deletions = pr.deletions
         return nil if additions.nil? || deletions.nil?
 
-        additions + deletions
+        additions + deletions - excluded_change_count
+      end
+
+      def excluded_change_count
+        patterns = Array(@config['max_changes_exclude'])
+        return 0 if patterns.empty?
+
+        pr_files.select { |file| path_matches?(file.filename, patterns) }
+                .sum { |file| file.additions.to_i + file.deletions.to_i }
       end
 
       def current_issues?(report)

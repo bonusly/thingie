@@ -203,12 +203,13 @@ Thingie can submit an **Approve** review when a PR is clean enough. It's **off b
 [approve]
 enabled = true
 max_changes = 500          # additions + deletions ceiling; blocks approval if GitHub doesn't report the size
+max_changes_exclude = ["spec/**/*", "config/locales/**/*"]  # lines in these files don't count toward max_changes
 max_severity = 3           # BLOCK line: issues at/below this severity number (1=Critical) block approval — independent from post_process.max_severity (the SHOW line), see "Filtering findings" below
 skip_label = "thingie-skip-approve"
 approval_team = "bonusly/pr-auto-approval"  # only auto-approve PRs whose author is on this GitHub team (needs read:org)
 approval_bots = ["loop-de-loops[bot]"]      # bot logins also eligible, since a GitHub App can't join a team
 main_branch_run_repos = ["bonusly/loop-de-loop"]  # linked Actions runs from these repos must have run from their default branch
-protected_paths = ["app/billing/**", "config/secrets.yml"]  # globs that block approval when changed
+protected_paths = ["app/billing/**", "config/**/*", "!config/locales/**/*"]  # globs that block approval when changed; as in .gitignore, the last match wins and ! excludes
 dry_run = false            # evaluate and log the decision without approving/dismissing
 ```
 
@@ -218,7 +219,7 @@ A PR is approved only when **all** of these hold:
 - Its author is a member of `approve.approval_team`, when that option is set (a non-member is skipped, not blocked, so a human's approval is left intact). Reading team membership needs a `read:org` token — set `THINGIE_RESOLVE_TOKEN` to a PAT with that scope. A bot login listed in `approve.approval_bots` is eligible too.
 - It doesn't modify `.thingie/config.toml` — a PR can't weaken the approval rules and wave itself through.
 - No changed file matches a `protected_paths` glob — e.g. billing code or sensitive config you always want a human to review.
-- Total changes are within `max_changes` (an unknown size fails safe and blocks approval).
+- Total changes, less lines in `max_changes_exclude` files, are within `max_changes` (an unknown size fails safe and blocks approval).
 - This run produced no findings at or above `max_severity`.
 - No Thingie findings at or above `max_severity` are still unresolved.
 - No human reviewer's current review is `CHANGES_REQUESTED` (a later dismissal or approval by that reviewer clears it). Thingie never waves through a change a human has pushed back on; an undeterminable review state fails safe and blocks.
