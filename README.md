@@ -313,8 +313,9 @@ Key settings:
 | Language servers | none | `lsp.<name>` | — | — |
 | Stats logging | `false` | `stats.enabled` | — | — |
 | System One enabled | `false` | `system_one_enabled` | `SYSTEM_ONE_ENABLED` | — |
+| System One provider (`typesafe`, or `openai` for OpenAI's Decisions API) | `typesafe` | `system_one_provider` | `SYSTEM_ONE_PROVIDER` | — |
 | System One model | `jev-latest` | `system_one_model` | `SYSTEM_ONE_MODEL` | — |
-| System One API base URL | `https://openrouter.ai/api` | `system_one_api_base` | `SYSTEM_ONE_API_BASE` | — |
+| System One API base URL (TypeSafe only) | `https://openrouter.ai/api` | `system_one_api_base` | `SYSTEM_ONE_API_BASE` | — |
 | System One API key | — | `system_one_api_key` | `SYSTEM_ONE_API_KEY` | — |
 | Escalation rules | none | `escalations` (`[[escalations]]` with `threshold` 0.0-1.0, `label`, and optional `title` and `description`) | — | — |
 | Change-risk rating levels | see below | `[change_risk.ratings.<level>]` with `floor` and `description` for `trivial`, `routine`, `risky`, `critical` | — | — |

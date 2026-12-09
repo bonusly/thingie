@@ -18,6 +18,7 @@ module Thingie
       'log_file' => 'THINGIE_LOG_FILE',
       'log_level' => 'THINGIE_LOG_LEVEL',
       'models_file' => 'THINGIE_MODELS_FILE',
+      'system_one_provider' => 'SYSTEM_ONE_PROVIDER',
       'system_one_model' => 'SYSTEM_ONE_MODEL',
       'system_one_api_base' => 'SYSTEM_ONE_API_BASE',
       'system_one_api_key' => 'SYSTEM_ONE_API_KEY'

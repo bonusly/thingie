@@ -16,6 +16,10 @@ exclude_files = [
   "evals/bench/cases/**/*"
 ]
 
+system_one_enabled = true
+system_one_provider = "openai"
+system_one_model = "gpt-6-luna"
+
 [lsp.ruby]
 command = ["bundle", "exec", "ruby-lsp"]
 extensions = [".rb", ".rake"]

@@ -6,30 +6,33 @@ require_relative 'errors'
 module Thingie
   # Puts typed questions about some state to a System One decision model (e.g. TypeSafe's
   # Jev) and returns its numeric answers. System One models aren't chat models, so this uses
-  # ruby_llm's judgment API against the TypeSafe-compatible `/v1/systemone` endpoint that
-  # `system_one_api_base` names.
+  # ruby_llm's judgment API: against the TypeSafe-compatible `/v1/systemone` endpoint that
+  # `system_one_api_base` names, or with `system_one_provider = "openai"`, against OpenAI's
+  # Decisions API.
   #
-  # Disabled unless `system_one_enabled` is true; the provider is set by `system_one_api_base`,
-  # `system_one_api_key` and `system_one_model`.
+  # Disabled unless `system_one_enabled` is true; the provider is set by `system_one_provider`,
+  # `system_one_api_base` (TypeSafe only), `system_one_api_key` and `system_one_model`.
   #
   # @example
   #   SystemOneClassifier.new(config).classify(state: { path: 'a.rb', diff: diff }, questions: risk_questions.questions)
   #   # => { security: 0.04, ..., overall: 0.2 }
   class SystemOneClassifier
+    PROVIDERS = %w[typesafe openai].freeze
+
     # Build a classifier from the System One settings in the configuration.
     #
     # @param config [Thingie::Configuration] source of the `system_one_*` settings
-    # @raise [Thingie::ConfigurationError] if System One isn't enabled with exactly `true`, or the API key,
-    #   model, or API base URL is missing
+    # @raise [Thingie::ConfigurationError] if System One isn't enabled with exactly `true`, the provider is
+    #   unknown, or the API key, model, or (for TypeSafe) API base URL is missing
     def initialize(config)
       unless config['system_one_enabled'] == true
         raise ConfigurationError, 'System One is disabled. Set system_one_enabled to true (or SYSTEM_ONE_ENABLED=true).'
       end
 
+      @provider = provider_setting(config)
       api_key = required_setting(config, 'system_one_api_key', 'SYSTEM_ONE_API_KEY')
       @model = required_setting(config, 'system_one_model', 'SYSTEM_ONE_MODEL')
-      api_base = required_setting(config, 'system_one_api_base', 'SYSTEM_ONE_API_BASE')
-      @llm_context = build_context(config, api_base, api_key)
+      @llm_context = build_context(config, api_key)
     end
 
     # Per-instance RubyLLM context; configuration never mutates global state, so
@@ -45,7 +48,7 @@ module Thingie
     #   (0.0 is the first level, 1.0 the last), so every value reads as a risk between 0 and 1
     # @raise [Thingie::SystemOneError] if the request fails, times out, or returns an error or unexpected response
     def classify(state:, questions:)
-      judgment = @llm_context.judge(state, questions: questions, provider: :typesafe, model: @model,
+      judgment = @llm_context.judge(state, questions: questions, provider: @provider.to_sym, model: @model,
                                            assume_model_exists: true)
       questions.to_h { |name, question| [name.to_sym, value_of(judgment.fetch(name), question)] }
     rescue RubyLLM::Error, Faraday::Error => e
@@ -56,10 +59,27 @@ module Thingie
 
     private
 
-    def build_context(config, api_base, api_key)
+    def provider_setting(config)
+      value = config['system_one_provider'].to_s.strip
+      return 'typesafe' if value.empty?
+      return value if PROVIDERS.include?(value)
+
+      raise ConfigurationError, "system_one_provider must be 'typesafe' or 'openai' (got '#{value}')."
+    end
+
+    def openai?
+      @provider == 'openai'
+    end
+
+    def build_context(config, api_key)
+      api_base = required_setting(config, 'system_one_api_base', 'SYSTEM_ONE_API_BASE') unless openai?
       RubyLLM.context do |llm_config|
-        llm_config.typesafe_api_base = api_base.chomp('/')
-        llm_config.typesafe_api_key = api_key
+        if openai?
+          llm_config.openai_api_key = api_key
+        else
+          llm_config.typesafe_api_base = api_base.chomp('/')
+          llm_config.typesafe_api_key = api_key
+        end
         llm_config.request_timeout = config['request_timeout'] if config['request_timeout']
         llm_config.max_retries = config['retries'] if config['retries']
       end

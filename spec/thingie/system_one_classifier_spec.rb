@@ -64,6 +64,38 @@ RSpec.describe Thingie::SystemOneClassifier do
     expect(RubyLLM.config.typesafe_api_key).not_to eq('sk-test')
   end
 
+  context 'with the openai provider' do
+    let(:openai_settings) { settings.merge('system_one_provider' => 'openai', 'system_one_model' => 'gpt-6-luna') }
+    let(:classifier) { described_class.new(openai_settings) }
+
+    it 'asks OpenAI Decisions for the configured model' do
+      stub_judgment(sqli: 0.1)
+
+      classifier.classify(state: { 'path' => 'a.rb' }, questions: questions)
+
+      expect(classifier.llm_context).to have_received(:judge)
+        .with({ 'path' => 'a.rb' }, questions: questions, provider: :openai, model: 'gpt-6-luna',
+                                    assume_model_exists: true)
+    end
+
+    it 'gives the key to OpenAI only', :aggregate_failures do
+      config = classifier.llm_context.config
+
+      expect(config.openai_api_key).to eq('sk-test')
+      expect(config.typesafe_api_key).not_to eq('sk-test')
+      expect(RubyLLM.config.openai_api_key).not_to eq('sk-test')
+    end
+
+    it 'needs no API base URL' do
+      expect { described_class.new(openai_settings.merge('system_one_api_base' => ' ')) }.not_to raise_error
+    end
+  end
+
+  it 'rejects an unknown provider' do
+    expect { described_class.new(settings.merge('system_one_provider' => 'openrouter')) }
+      .to raise_error(Thingie::ConfigurationError, /system_one_provider must be 'typesafe' or 'openai'/)
+  end
+
   it 'raises SystemOneError when the API rejects the request' do
     allow(classifier.llm_context).to receive(:judge).and_raise(RubyLLM::UnauthorizedError.new('nope'))
 
