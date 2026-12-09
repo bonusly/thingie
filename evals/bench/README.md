@@ -74,8 +74,7 @@ label again to re-run, or run it on demand. Then: one job per case in parallel (
 files (`--merge`), writes the table to the job summary, keeps the merged `run.json` as an artifact, and
 posts an "Eval results" comment on the pull request (headline, the full report and the run details folded
 under it), updated on each run. It is informational and never
-blocks a merge. It needs the `LLM_API_KEY` secret and
-the `LLM_MODEL` and `LLM_PROVIDER` variables the review workflow already uses. Wall time is the slowest case,
+blocks a merge. It needs the `LLM_API_KEY` secret, an OpenAI key for the pinned models. Wall time is the slowest case,
 about 15 minutes; the model spend is about ten dollars per run at the pinned model.
 
 ## Risk eval
