@@ -3,6 +3,9 @@
 provider = "openrouter"
 model = "z-ai/glm-5.3"
 models_file = ".thingie/models.json"
+# The risk bench's decision model; the review bench never turns System One on.
+system_one_provider = "openai"
+system_one_model = "gpt-6-luna"
 schema_with_tools = false
 
 request_timeout = 240
