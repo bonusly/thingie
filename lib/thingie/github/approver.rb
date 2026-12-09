@@ -340,13 +340,18 @@ module Thingie
       # Block when any changed file matches a configured protected glob (e.g.
       # billing code, sensitive config). Unlike exclude_files, `**/*` here also
       # matches hidden files, so `.agents/**/*` covers `.agents/x/.manifest.json`.
+      # A pattern starting with `!` carves files back out, as in .gitignore:
+      # `["config/**/*", "!config/locales/**/*"]` protects config/ but its locales.
       def protected_path_changed?
-        patterns = Array(@config['protected_paths'])
+        exclusions, patterns = Array(@config['protected_paths']).partition { |pattern| pattern.start_with?('!') }
         return false if patterns.empty?
 
-        changed_files.any? do |file|
-          patterns.any? { |pattern| File.fnmatch?(pattern, file, PROTECTED_PATH_FLAGS) }
-        end
+        exclusions = exclusions.map { |pattern| pattern.delete_prefix('!') }
+        changed_files.any? { |file| protected_path?(file, patterns) && !protected_path?(file, exclusions) }
+      end
+
+      def protected_path?(file, patterns)
+        patterns.any? { |pattern| File.fnmatch?(pattern, file, PROTECTED_PATH_FLAGS) }
       end
 
       # A rename counts as both paths, so moving a protected file out of a

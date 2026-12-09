@@ -353,9 +353,11 @@ max_severity = 2
 skip_label = "thingie-skip-approve"
 # Glob patterns (matched like exclude_files) that block auto-approval when any
 # changed file matches — e.g. billing code or sensitive config that always
-# wants human eyes. Changes to .thingie/config.toml are always blocked. By
-# default the whole .thingie/ directory is protected so Thingie never
-# auto-approves changes to its own config, skills, or review prompts. NOTE:
+# wants human eyes. A pattern starting with ! excludes files, as in .gitignore:
+# ["config/**/*", "!config/locales/**/*"] protects config/ but its locales.
+# Changes to .thingie/config.toml are always blocked. By default the whole
+# .thingie/ directory is protected so Thingie never auto-approves changes to
+# its own config, skills, or review prompts. NOTE:
 # setting protected_paths in a project replaces this default, so include
 # ".thingie/**/*" there too if you override it.
 protected_paths = [".thingie/**/*"]

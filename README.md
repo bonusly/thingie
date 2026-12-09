@@ -208,7 +208,7 @@ skip_label = "thingie-skip-approve"
 approval_team = "bonusly/pr-auto-approval"  # only auto-approve PRs whose author is on this GitHub team (needs read:org)
 approval_bots = ["loop-de-loops[bot]"]      # bot logins also eligible, since a GitHub App can't join a team
 main_branch_run_repos = ["bonusly/loop-de-loop"]  # linked Actions runs from these repos must have run from their default branch
-protected_paths = ["app/billing/**", "config/secrets.yml"]  # globs that block approval when changed
+protected_paths = ["app/billing/**", "config/**/*", "!config/locales/**/*"]  # globs that block approval when changed; a leading ! excludes, as in .gitignore
 dry_run = false            # evaluate and log the decision without approving/dismissing
 ```
 
