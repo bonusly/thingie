@@ -1,8 +1,12 @@
-# The fixture app's Thingie config: special_sauce's production settings as of 0.8.7, minus what only
-# applies there. Provider and model come from LLM_PROVIDER and LLM_MODEL when set.
-provider = "openrouter"
-model = "z-ai/glm-5.3"
+# The fixture app's Thingie config: special_sauce's production settings as of 0.8.7, with its review and
+# critic models as of 0.11.14, minus what only applies there. The bench applies it as overrides, so
+# LLM_PROVIDER and LLM_MODEL in the environment don't change it.
+provider = "openai"
+model = "gpt-6.1-terra"
 models_file = ".thingie/models.json"
+# The risk bench's decision model; the review bench never turns System One on.
+system_one_provider = "openai"
+system_one_model = "gpt-6-luna"
 schema_with_tools = false
 
 request_timeout = 240
@@ -27,7 +31,7 @@ max_severity = 3
 
 [verify]
 enabled = true
-model = "z-ai/glm-5.3-flash"
+model = "gpt-6.2-sol"
 bar = "user_impact"
 timeout = 120
 

@@ -68,12 +68,18 @@ provider = "openai"
 models_file = ""
 
 # System One decision model (e.g. TypeSafe's Jev) used to score code changes on
-# risks such as security or performance. Disabled by default. Talks to the
-# TypeSafe System One API (POST <api_base>/v1/systemone), which OpenRouter and
-# TypeSafe-compatible providers expose. Set the key via SYSTEM_ONE_API_KEY
-# (never in this file). Env overrides: SYSTEM_ONE_ENABLED, SYSTEM_ONE_MODEL,
-# SYSTEM_ONE_API_BASE, SYSTEM_ONE_API_KEY.
+# risks such as security or performance. Disabled by default.
+# `system_one_provider` picks the API:
+# - "typesafe": the TypeSafe System One API (POST <api_base>/v1/systemone),
+#   which OpenRouter and TypeSafe-compatible providers expose.
+# - "openai": OpenAI's Decisions API (POST https://api.openai.com/v1/decisions)
+#   with an OpenAI key and decision model, such as gpt-6-luna.
+#   `system_one_api_base` is ignored.
+# Set the key via SYSTEM_ONE_API_KEY (never in this file). Env overrides:
+# SYSTEM_ONE_ENABLED, SYSTEM_ONE_PROVIDER, SYSTEM_ONE_MODEL, SYSTEM_ONE_API_BASE,
+# SYSTEM_ONE_API_KEY.
 system_one_enabled = false
+system_one_provider = "typesafe"
 system_one_model = "jev-latest"
 system_one_api_base = "https://openrouter.ai/api"
 

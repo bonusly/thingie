@@ -64,6 +64,86 @@ RSpec.describe Thingie::SystemOneClassifier do
     expect(RubyLLM.config.typesafe_api_key).not_to eq('sk-test')
   end
 
+  context 'with the openai provider' do
+    let(:openai_settings) { settings.merge('system_one_provider' => 'openai', 'system_one_model' => 'gpt-6-luna') }
+    let(:classifier) { described_class.new(openai_settings) }
+
+    it 'asks OpenAI Decisions for the configured model' do
+      stub_judgment(sqli: 0.1)
+
+      classifier.classify(state: { 'path' => 'a.rb' }, questions: questions)
+
+      expect(classifier.llm_context).to have_received(:judge)
+        .with({ 'path' => 'a.rb' }, questions: questions, provider: :openai, model: 'gpt-6-luna',
+                                    assume_model_exists: true)
+    end
+
+    it 'gives the key to OpenAI only', :aggregate_failures do
+      config = classifier.llm_context.config
+
+      expect(config.openai_api_key).to eq('sk-test')
+      expect(config.typesafe_api_key).not_to eq('sk-test')
+      expect(RubyLLM.config.openai_api_key).not_to eq('sk-test')
+    end
+
+    it 'needs no API base URL' do
+      expect { described_class.new(openai_settings.merge('system_one_api_base' => ' ')) }.not_to raise_error
+    end
+
+    context 'when the model declines a question' do
+      let(:questions) do
+        { sqli: { type: :probability, instructions: 'Is there SQL injection?' },
+          xss: { type: :probability, instructions: 'Is there XSS?' }, overall: three_levels }
+      end
+      let(:refusal) { { 'type' => 'refusal', 'name' => 'sqli' } }
+      let(:xss) { { 'type' => 'predicate', 'name' => 'xss', 'probability' => 0.3 } }
+      let(:overall) do
+        { 'type' => 'score', 'name' => 'overall', 'score' => 1.9, 'confidence' => 0.8,
+          'probabilities' => [{ 'value' => 1, 'label' => '1', 'probability' => 0.1 },
+                              { 'value' => 2, 'label' => '2', 'probability' => 0.9 }] }
+      end
+
+      # How ruby_llm reports an answer it can't parse: the response still holds every answer.
+      def fail_to_parse(*answers)
+        response = Faraday::Response.new(status: 200, body: { 'model' => 'gpt-6-luna', 'answers' => answers })
+        allow(classifier.llm_context).to receive(:judge)
+          .and_raise(RubyLLM::Error.new('OpenAI Decisions returned an invalid judgment', response: response))
+      end
+
+      it 'leaves that question empty and keeps the other answers' do
+        fail_to_parse(refusal, xss, overall)
+
+        expect(classifier.classify(state: {}, questions: questions)).to eq(sqli: nil, xss: 0.3, overall: 0.95)
+      end
+
+      it 'still fails when another question has no answer' do
+        fail_to_parse(refusal, overall)
+
+        expect { classifier.classify(state: {}, questions: questions) }
+          .to raise_error(Thingie::SystemOneError, /Unexpected/)
+      end
+
+      it 'still fails when an answer is out of range' do
+        fail_to_parse(refusal, xss.merge('probability' => 1.5), overall)
+
+        expect { classifier.classify(state: {}, questions: questions) }
+          .to raise_error(Thingie::SystemOneError, /Unexpected/)
+      end
+
+      it 'fails as before when the unparseable response holds no refusal' do
+        fail_to_parse(xss.except('probability'), overall)
+
+        expect { classifier.classify(state: {}, questions: questions) }
+          .to raise_error(Thingie::SystemOneError, /failed.*invalid judgment/)
+      end
+    end
+  end
+
+  it 'rejects an unknown provider' do
+    expect { described_class.new(settings.merge('system_one_provider' => 'openrouter')) }
+      .to raise_error(Thingie::ConfigurationError, /system_one_provider must be 'typesafe' or 'openai'/)
+  end
+
   it 'raises SystemOneError when the API rejects the request' do
     allow(classifier.llm_context).to receive(:judge).and_raise(RubyLLM::UnauthorizedError.new('nope'))
 

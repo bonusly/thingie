@@ -121,6 +121,19 @@ RSpec.describe Thingie::ReportRenderer do
       expect(output).to include("Escalations:\n  - risk: needs review")
     end
 
+    context 'when the model declined a question for a file' do
+      let(:change_risk) do
+        { 'max' => { 'user_impact' => 0.9, 'overall' => 0.52 }, 'rating' => 'risky',
+          'files' => { 'lib/a.rb' => { 'scores' => { 'user_impact' => nil, 'overall' => 0.52 }, 'rating' => 'risky' } },
+          'escalations' => [] }
+      end
+
+      it 'says so in both outputs', :aggregate_failures do
+        expect(renderer.to_md).to include('| `lib/a.rb` | risky | 0.52 | declined |')
+        expect(renderer.to_cli).to include('- lib/a.rb: risky (review need 0.52; user impact declined)')
+      end
+    end
+
     it 'names the decision model beside the review model' do
       expect(renderer.to_md).to include("- Review model: gpt-4o\n- Decision model: jev-latest\n")
     end

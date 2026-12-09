@@ -74,8 +74,7 @@ label again to re-run, or run it on demand. Then: one job per case in parallel (
 files (`--merge`), writes the table to the job summary, keeps the merged `run.json` as an artifact, and
 posts an "Eval results" comment on the pull request (headline, the full report and the run details folded
 under it), updated on each run. It is informational and never
-blocks a merge. It needs the `LLM_API_KEY` secret and
-the `LLM_MODEL` and `LLM_PROVIDER` variables the review workflow already uses. Wall time is the slowest case,
+blocks a merge. It needs the `LLM_API_KEY` secret, an OpenAI key for the pinned models. Wall time is the slowest case,
 about 15 minutes; the model spend is about ten dollars per run at the pinned model.
 
 ## Risk eval
@@ -92,7 +91,7 @@ bundle exec evals/bench/risk --write-expectations evals/bench/results/risk/<labe
 
 It needs `SYSTEM_ONE_API_KEY` in `~/.thingie/.env` or the environment; System One is switched on for the run.
 `--models` defaults to `system_one_model` from `config.toml`, the variant or `SYSTEM_ONE_MODEL`. A model on another
-endpoint needs a variant setting `system_one_api_base`. The run file goes to `results/risk/<label>.json`.
+endpoint needs a variant setting `system_one_api_base`, or `system_one_provider` for OpenAI. The run file goes to `results/risk/<label>.json`.
 `--repeat`, `--variant`, `--label`, `--out`, `--no-first-push`, `--fast` and `--list` work as in `run`.
 
 `cases/<name>/risk.yml` holds, per push and scored file (repo-relative path), `true`/`false` for each
@@ -107,5 +106,5 @@ probability question the mean score, the mean for files expected yes and no, AUC
 outscore an expected-no one), Brier score and hits at 0.5; and with `--repeat`, the spread (a file's score range
 across repeats; every other number counts a file once, at its first answer). `.github/workflows/risk-bench.yml`
 runs it when the `eval-risk` label is added (or on demand, with a `models` input) and posts a "Risk eval results"
-comment, without the per-file tables when they would pass GitHub's comment size limit. It needs the
-`SYSTEM_ONE_API_KEY` secret.
+comment, without the per-file tables when they would pass GitHub's comment size limit. It passes the
+`LLM_API_KEY` secret as `SYSTEM_ONE_API_KEY`, since this repo scores with OpenAI.

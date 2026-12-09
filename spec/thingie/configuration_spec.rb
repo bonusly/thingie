@@ -19,17 +19,20 @@ RSpec.describe Thingie::Configuration do
 
   it 'disables System One by default', :aggregate_failures do
     expect(config['system_one_enabled']).to be(false)
+    expect(config['system_one_provider']).to eq('typesafe')
     expect(config['system_one_api_base']).to eq('https://openrouter.ai/api')
   end
 
   context 'with System One environment variables' do
     before do
       Thingie::Env['SYSTEM_ONE_ENABLED'] = 'true'
+      Thingie::Env['SYSTEM_ONE_PROVIDER'] = 'openai'
       Thingie::Env['SYSTEM_ONE_API_BASE'] = 'https://example.test/api'
     end
 
     it 'overrides the defaults', :aggregate_failures do
       expect(config['system_one_enabled']).to be(true)
+      expect(config['system_one_provider']).to eq('openai')
       expect(config['system_one_api_base']).to eq('https://example.test/api')
     end
   end

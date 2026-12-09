@@ -57,14 +57,14 @@ module Thingie
       header = ['File', 'Rating', *questions.map { |question| label(question).capitalize }]
       lines = [header, header.map { '---' }]
       rows.each do |path, risk|
-        values = questions.map { |question| risk['scores'][question]&.then { |value| score(value) } }
+        values = questions.map { |question| score(risk['scores'][question]) }
         lines << ["`#{path}`", risk['rating'], *values]
       end
       lines.map { |cells| "| #{cells.join(' | ')} |" }.join("\n")
     end
 
     def score(value)
-      format('%.2f', value)
+      value.nil? ? 'declined' : format('%.2f', value)
     end
 
     def label(question)

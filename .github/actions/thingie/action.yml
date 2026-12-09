@@ -59,9 +59,11 @@ inputs:
     required: false
   system_one_api_key:
     description: >-
-      API key for System One change-risk scoring (OpenRouter by default). Only
-      needed with `system_one_enabled = true` in .thingie/config.toml; without
-      it scoring is skipped with a warning.
+      API key for System One change-risk scoring: the TypeSafe-compatible
+      provider's key (OpenRouter by default), or an OpenAI key with
+      `system_one_provider = "openai"`. Only needed with
+      `system_one_enabled = true` in .thingie/config.toml; without it scoring is
+      skipped with a warning.
     required: false
   system_one_model:
     description: >-
@@ -70,8 +72,8 @@ inputs:
     required: false
   system_one_api_base:
     description: >-
-      System One API base URL. Optional; falls back to `system_one_api_base`
-      in config (default `https://openrouter.ai/api`).
+      System One API base URL for the TypeSafe provider. Optional; falls back
+      to `system_one_api_base` in config (default `https://openrouter.ai/api`).
     required: false
   debug:
     description: >-
