@@ -168,6 +168,31 @@ RSpec.describe Thingie::GitHub::Approver do # rubocop:disable RSpec/SpecFilePath
     expect(client).not_to have_received(:create_pull_request_review)
   end
 
+  it 'leaves lines in max_changes_exclude files out of the change count' do
+    config['max_changes_exclude'] = ['spec/**/*', 'config/locales/**/*']
+    allow(pr).to receive_messages(additions: 600, deletions: 0)
+    allow(client).to receive(:pull_request_files).and_return(
+      [double('file', filename: 'app/models/user.rb', previous_filename: nil, additions: 100, deletions: 0), # rubocop:disable RSpec/VerifiedDoubles
+       double('file', filename: 'spec/models/user_spec.rb', previous_filename: nil, additions: 300, deletions: 0), # rubocop:disable RSpec/VerifiedDoubles
+       double('file', filename: 'config/locales/en.yml', previous_filename: nil, additions: 200, deletions: 0)] # rubocop:disable RSpec/VerifiedDoubles
+    )
+    approver.run(report_for([]))
+
+    expect(client).to have_received(:create_pull_request_review)
+  end
+
+  it 'still blocks when the lines outside max_changes_exclude exceed max_changes' do
+    config['max_changes_exclude'] = ['spec/**/*']
+    allow(pr).to receive_messages(additions: 900, deletions: 0)
+    allow(client).to receive(:pull_request_files).and_return(
+      [double('file', filename: 'app/models/user.rb', previous_filename: nil, additions: 600, deletions: 0), # rubocop:disable RSpec/VerifiedDoubles
+       double('file', filename: 'spec/models/user_spec.rb', previous_filename: nil, additions: 300, deletions: 0)] # rubocop:disable RSpec/VerifiedDoubles
+    )
+    approver.run(report_for([]))
+
+    expect(client).not_to have_received(:create_pull_request_review)
+  end
+
   it 'blocks approval when GitHub does not report the change size' do
     allow(pr).to receive_messages(additions: nil, deletions: nil)
     approver.run(report_for([]))

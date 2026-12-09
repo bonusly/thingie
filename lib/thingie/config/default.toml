@@ -342,6 +342,9 @@ enabled = false
 # Block approval when additions + deletions exceed this. Also blocks approval
 # when GitHub doesn't report the size (fails safe).
 max_changes = 500
+# Globs (matched like protected_paths) whose lines don't count toward
+# max_changes, e.g. ["spec/**/*", "config/locales/**/*", "docs/**/*"].
+max_changes_exclude = []
 # This is the BLOCK line, independent from `[post_process] max_severity` above
 # (the SHOW line) — a finding can be shown but not block. Issues at or below
 # this severity number (1=Critical) block approval — both new findings from
