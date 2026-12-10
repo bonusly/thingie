@@ -19,6 +19,7 @@ module Thingie
       OUTDATED_PREFIX = '<details><summary>Outdated review'
       OPEN_FINDINGS_SHOWN = 5
       UNCHECKED_NOTE = '_The second look at this finding did not complete, so it is posted as the first pass wrote it._'
+      ANSWER_NOTE = '_Not fixing this? Reply saying why, then resolve the thread._'
       NEW_FINDINGS_SHOWN = 10
       # GitHub wants a body on a COMMENT review; the summary comment says the rest.
       REVIEW_BODY = 'Review'
@@ -469,7 +470,8 @@ module Thingie
           (UNCHECKED_NOTE if issue.unchecked?),
           (also_found_note(issue) if issue.also_found.any?),
           issue.evidence_block,
-          tags
+          tags,
+          ANSWER_NOTE
         ].compact.join("\n\n")
       end
 

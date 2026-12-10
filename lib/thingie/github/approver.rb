@@ -159,7 +159,7 @@ module Thingie
         reasons << 'new findings at or above the approval severity threshold' if current_issues?(report)
         reasons << obfuscation_reason(report) if obfuscated?(report)
         reasons << 'unresolved Thingie findings remain' if unresolved?(threads)
-        reasons << 'Thingie findings were resolved by the author or a contributor' if self_resolved?(threads, pr)
+        reasons << 'Thingie findings were self-resolved without a reply' if self_resolved?(threads, pr)
         reasons << 'a human reviewer requested changes' if human_requested_changes?
         reasons << incomplete_reason(report) if report.unreviewed_files.any?
         reasons.concat(off_main_runs(pr))
@@ -416,15 +416,23 @@ module Thingie
       end
 
       # Every qualifying Thingie thread that's resolved must have been resolved by
-      # someone who is neither the PR author nor a contributor. Unknown resolver
-      # (e.g. deleted account) fails safe.
+      # someone who is neither the PR author nor a contributor, or carry a reply
+      # saying why. Unknown resolver (e.g. deleted account) fails safe.
       def self_resolved?(threads, pr)
         insiders = insider_logins(pr)
         threads.any? do |thread|
           next false unless thread['isResolved'] && qualifying?(thread_severity(thread))
+          next false if reply_on(thread)
 
           resolver = thread.dig('resolvedBy', 'login')
           resolver.nil? || insiders.include?(resolver)
+        end
+      end
+
+      # The latest comment in the thread that isn't Thingie's own, or nil.
+      def reply_on(thread)
+        thread.dig('comments', 'nodes').to_a.drop(1).reverse.find do |comment|
+          !comment['body'].to_s.include?(Commenter::REVIEW_COMMENT_MARKER)
         end
       end
 
@@ -449,9 +457,9 @@ module Thingie
       end
 
       def thingie_threads
-        GraphqlClient.new(@client)
-                     .review_threads(owner: @owner, repo: @repo, pr_number: @pr_number)
-                     .select { |thread| thingie_thread?(thread) }
+        @thingie_threads ||= GraphqlClient.new(@client)
+                                          .review_threads(owner: @owner, repo: @repo, pr_number: @pr_number)
+                                          .select { |thread| thingie_thread?(thread) }
       end
 
       def thingie_thread?(thread)
@@ -506,7 +514,23 @@ module Thingie
       # The risk read is the part a person reads, so it comes first and stays short; the rule and check
       # lists are there for the record and fold away under Thingie details.
       def approval_details(pr, report)
-        [risk_assessment_section(pr, report), details_section(report, pr)]
+        [risk_assessment_section(pr, report), answered_section, details_section(report, pr)]
+      end
+
+      # Findings resolved with a reply instead of a fix, so a person can read each answer before merging.
+      def answered_section
+        lines = thingie_threads.filter_map do |thread|
+          next unless thread['isResolved'] && qualifying?(thread_severity(thread))
+
+          reply = reply_on(thread)
+          "#{finding_title(thread)}: [#{reply.dig('author', 'login')}'s reply](#{reply['url']})" if reply
+        end
+        listed('Findings resolved with a reply', lines) if lines.any?
+      end
+
+      def finding_title(thread)
+        body = thread.dig('comments', 'nodes', 0, 'body').to_s
+        body[/\*\*(\[[A-Za-z]+\][^*]*)\*\*/, 1] || thread['path'].to_s
       end
 
       def listed(title, lines)
@@ -520,7 +544,7 @@ module Thingie
         checks << change_size_check(pr)
         checks << "No findings at or above #{severity_label(max_severity)} (#{max_severity})"
         checks << 'No unresolved Thingie findings'
-        checks << 'No findings resolved by the PR author or a contributor'
+        checks << 'No findings resolved by the PR author or a contributor without a reply'
         checks << 'No human reviewer requested changes'
         checks << 'Every file was reviewed'
         checks << 'No linked workflow run came from off the default branch' if linked_runs(pr)&.unchecked&.empty?

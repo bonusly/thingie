@@ -44,13 +44,18 @@ RSpec.describe Thingie::GitHub::Approver do # rubocop:disable RSpec/SpecFilePath
     allow(client).to receive(:post).and_return(threads_response(nodes))
   end
 
-  def thingie_thread(severity: 'Critical', resolved: false, resolved_by: nil)
+  def thingie_thread(severity: 'Critical', resolved: false, resolved_by: nil, replies: [])
+    finding = { 'author' => { 'login' => 'thingie-bot' },
+                'body' => "#{Thingie::GitHub::Commenter::REVIEW_COMMENT_MARKER} **[#{severity}] Nil order**" }
     {
       'id' => 'T1', 'isResolved' => resolved, 'isOutdated' => false, 'line' => 1, 'path' => 'a.rb',
       'resolvedBy' => resolved_by && { 'login' => resolved_by },
-      'comments' => { 'nodes' => [{ 'author' => { 'login' => 'thingie-bot' },
-                                    'body' => "#{Thingie::GitHub::Commenter::REVIEW_COMMENT_MARKER} [#{severity}] x" }] }
+      'comments' => { 'nodes' => [finding, *replies] }
     }
+  end
+
+  def reply(login, body, url: 'https://github.com/o/r/pull/1#discussion_r2')
+    { 'author' => { 'login' => login }, 'body' => body, 'url' => url }
   end
 
   def report_for(issues, commit_sha: nil)
@@ -384,6 +389,33 @@ RSpec.describe Thingie::GitHub::Approver do # rubocop:disable RSpec/SpecFilePath
   it 'blocks when a qualifying thread was resolved by a contributor' do
     stub_commit_authors('dev')
     stub_threads([thingie_thread(resolved: true, resolved_by: 'dev')])
+    approver.run(report_for([]))
+
+    expect(client).not_to have_received(:create_pull_request_review)
+  end
+
+  it 'approves when the PR author resolved a qualifying thread with a reply' do
+    stub_threads([thingie_thread(resolved: true, resolved_by: 'author',
+                                 replies: [reply('author', 'Orders always have a total here.')])])
+    approver.run(report_for([]))
+
+    expect(client).to have_received(:create_pull_request_review)
+      .with(anything, anything, hash_including(body: a_string_including(
+        "[Critical] Nil order: [author's reply](https://github.com/o/r/pull/1#discussion_r2)"
+      )))
+  end
+
+  it "blocks when the only reply on a self-resolved thread is Thingie's own" do
+    marker = Thingie::GitHub::Commenter::REVIEW_COMMENT_MARKER
+    stub_threads([thingie_thread(resolved: true, resolved_by: 'author',
+                                 replies: [reply('thingie-bot', "#{marker} still open")])])
+    approver.run(report_for([]))
+
+    expect(client).not_to have_received(:create_pull_request_review)
+  end
+
+  it 'blocks on an unresolved qualifying thread even with a reply' do
+    stub_threads([thingie_thread(resolved: false, replies: [reply('author', 'Not fixing.')])])
     approver.run(report_for([]))
 
     expect(client).not_to have_received(:create_pull_request_review)

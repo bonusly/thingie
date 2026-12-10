@@ -357,8 +357,8 @@ max_changes_exclude = []
 # this run and unresolved/self-resolved findings from prior runs.
 max_severity = 2
 # A Thingie finding only counts as "resolved" for approval if a user who is
-# neither the PR author nor a contributor resolved it; otherwise approval is
-# blocked. Add this label to a PR to skip auto-approval entirely.
+# neither the PR author nor a contributor resolved it, or someone replied in its
+# thread (the approval links each reply); otherwise approval is blocked. Add this label to a PR to skip auto-approval entirely.
 skip_label = "thingie-skip-approve"
 # Glob patterns (matched like exclude_files) that block auto-approval when any
 # changed file matches — e.g. billing code or sensitive config that always
