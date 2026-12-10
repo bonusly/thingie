@@ -405,6 +405,13 @@ RSpec.describe Thingie::GitHub::Approver do # rubocop:disable RSpec/SpecFilePath
       )))
   end
 
+  it "blocks when the only reply is from Thingie's account, even without the marker" do
+    stub_threads([thingie_thread(resolved: false, replies: [reply('thingie-bot', 'Still open.')])])
+    approver.run(report_for([]))
+
+    expect(client).not_to have_received(:create_pull_request_review)
+  end
+
   it "blocks when the only reply on a self-resolved thread is Thingie's own" do
     marker = Thingie::GitHub::Commenter::REVIEW_COMMENT_MARKER
     stub_threads([thingie_thread(resolved: true, resolved_by: 'author',

@@ -432,8 +432,10 @@ module Thingie
 
       # The latest comment in the thread that isn't Thingie's own, or nil.
       def reply_on(thread)
-        thread.dig('comments', 'nodes').to_a.drop(1).reverse.find do |comment|
-          !comment['body'].to_s.include?(Commenter::REVIEW_COMMENT_MARKER)
+        finding, *replies = thread.dig('comments', 'nodes').to_a
+        thingie = finding&.dig('author', 'login')
+        replies.reverse.find do |comment|
+          !comment['body'].to_s.include?(Commenter::REVIEW_COMMENT_MARKER) && comment.dig('author', 'login') != thingie
         end
       end
 
