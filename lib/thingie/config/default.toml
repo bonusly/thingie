@@ -354,11 +354,12 @@ max_changes_exclude = []
 # This is the BLOCK line, independent from `[post_process] max_severity` above
 # (the SHOW line) — a finding can be shown but not block. Issues at or below
 # this severity number (1=Critical) block approval — both new findings from
-# this run and unresolved/self-resolved findings from prior runs.
+# this run and unanswered/self-resolved findings from prior runs.
 max_severity = 2
-# A Thingie finding only counts as "resolved" for approval if a user who is
-# neither the PR author nor a contributor resolved it, or someone replied in its
-# thread (the approval links each reply); otherwise approval is blocked. Add this label to a PR to skip auto-approval entirely.
+# An open Thingie finding stops blocking once someone replies in its thread
+# saying it's fixed or skipped (the approval links each reply). A resolved one
+# only counts if a user who is neither the PR author nor a contributor resolved
+# it, or it has a reply; otherwise approval is blocked. Add this label to a PR to skip auto-approval entirely.
 skip_label = "thingie-skip-approve"
 # Glob patterns (matched like exclude_files) that block auto-approval when any
 # changed file matches — e.g. billing code or sensitive config that always

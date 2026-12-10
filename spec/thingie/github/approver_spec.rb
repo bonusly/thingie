@@ -414,8 +414,19 @@ RSpec.describe Thingie::GitHub::Approver do # rubocop:disable RSpec/SpecFilePath
     expect(client).not_to have_received(:create_pull_request_review)
   end
 
-  it 'blocks on an unresolved qualifying thread even with a reply' do
-    stub_threads([thingie_thread(resolved: false, replies: [reply('author', 'Not fixing.')])])
+  it 'approves when an open qualifying thread has a reply, and links the reply' do
+    stub_threads([thingie_thread(resolved: false, replies: [reply('author', 'Skipping: orders always have a total.')])])
+    approver.run(report_for([]))
+
+    expect(client).to have_received(:create_pull_request_review)
+      .with(anything, anything, hash_including(body: a_string_including(
+        "Findings answered with a reply**\n- [Critical] Nil order: [author's reply]"
+      )))
+  end
+
+  it "blocks when the only reply on an open thread is Thingie's own" do
+    marker = Thingie::GitHub::Commenter::REVIEW_COMMENT_MARKER
+    stub_threads([thingie_thread(resolved: false, replies: [reply('thingie-bot', "#{marker} still open")])])
     approver.run(report_for([]))
 
     expect(client).not_to have_received(:create_pull_request_review)

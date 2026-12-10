@@ -158,7 +158,7 @@ module Thingie
         reasons << change_size_reason(pr) if too_many_changes?(pr)
         reasons << 'new findings at or above the approval severity threshold' if current_issues?(report)
         reasons << obfuscation_reason(report) if obfuscated?(report)
-        reasons << 'unresolved Thingie findings remain' if unresolved?(threads)
+        reasons << 'open Thingie findings have no reply' if unanswered?(threads)
         reasons << 'Thingie findings were self-resolved without a reply' if self_resolved?(threads, pr)
         reasons << 'a human reviewer requested changes' if human_requested_changes?
         reasons << incomplete_reason(report) if report.unreviewed_files.any?
@@ -411,8 +411,9 @@ module Thingie
         report.issues.any? { |issue| qualifying?(issue.severity) }
       end
 
-      def unresolved?(threads)
-        threads.any? { |thread| !thread['isResolved'] && qualifying?(thread_severity(thread)) }
+      # An open finding counts as acknowledged once someone replies saying it's fixed or skipped.
+      def unanswered?(threads)
+        threads.any? { |thread| !thread['isResolved'] && qualifying?(thread_severity(thread)) && !reply_on(thread) }
       end
 
       # Every qualifying Thingie thread that's resolved must have been resolved by
@@ -517,15 +518,15 @@ module Thingie
         [risk_assessment_section(pr, report), answered_section, details_section(report, pr)]
       end
 
-      # Findings resolved with a reply instead of a fix, so a person can read each answer before merging.
+      # Findings answered with a reply, so a person can read each answer before merging.
       def answered_section
         lines = thingie_threads.filter_map do |thread|
-          next unless thread['isResolved'] && qualifying?(thread_severity(thread))
+          next unless qualifying?(thread_severity(thread))
 
           reply = reply_on(thread)
           "#{finding_title(thread)}: [#{reply.dig('author', 'login')}'s reply](#{reply['url']})" if reply
         end
-        listed('Findings resolved with a reply', lines) if lines.any?
+        listed('Findings answered with a reply', lines) if lines.any?
       end
 
       def finding_title(thread)
@@ -543,7 +544,7 @@ module Thingie
         checks.unshift('Copilot approved the current commit') if require_copilot_approval?
         checks << change_size_check(pr)
         checks << "No findings at or above #{severity_label(max_severity)} (#{max_severity})"
-        checks << 'No unresolved Thingie findings'
+        checks << 'Every open Thingie finding has a reply'
         checks << 'No findings resolved by the PR author or a contributor without a reply'
         checks << 'No human reviewer requested changes'
         checks << 'Every file was reviewed'

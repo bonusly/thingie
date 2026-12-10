@@ -19,7 +19,7 @@ module Thingie
       OUTDATED_PREFIX = '<details><summary>Outdated review'
       OPEN_FINDINGS_SHOWN = 5
       UNCHECKED_NOTE = '_The second look at this finding did not complete, so it is posted as the first pass wrote it._'
-      ANSWER_NOTE = '_Not fixing this? Reply saying why, then resolve the thread._'
+      ANSWER_NOTE = '_Reply to acknowledge this: say how you fixed it, or why you are skipping it._'
       NEW_FINDINGS_SHOWN = 10
       # GitHub wants a body on a COMMENT review; the summary comment says the rest.
       REVIEW_BODY = 'Review'
